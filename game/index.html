@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — an ASCII roguelike</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #0e1118; color: #e8dcc0; }
+  body {
+    font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 10px 14px 8px;
+  }
+  #banner {
+    margin: 0; color: #f0b95a; font-size: 17px; line-height: 1.15; font-weight: bold;
+    text-shadow: 0 0 12px rgba(240, 185, 90, .25); white-space: pre;
+  }
+  #stage { display: flex; gap: 16px; margin-top: 8px; position: relative; }
+  #map-wrap {
+    background: #141926; border: 1px solid #39415c; border-radius: 8px;
+    padding: 10px 14px;
+  }
+  #map { margin: 0; font-size: 21px; line-height: 1.12; letter-spacing: 1px; }
+  .tile { display: inline-block; width: 1ch; text-align: center; }
+  .player { color: #ffd75e; font-weight: bold; background: #4a3a12; border-radius: 3px; }
+  .wall { color: #5b6a8c; } .peak { color: #aebadd; } .pine { color: #4fae62; }
+  .reed { color: #7fae4f; } .ground { color: #6d6a58; } .marsh { color: #8a9455; }
+  .scree { color: #b09a72; } .ice { color: #bfe8f2; } .water { color: #4f8fd0; }
+  .shallows { color: #9fd0e8; } .chasm { color: #20242f; background: #05070c; }
+  .mist { color: #b48ce8; } .rubble { color: #d08a4f; } .gate { color: #f0b95a; font-weight: bold; }
+  .sign { color: #ffe27a; font-weight: bold; } .relic { color: #ff7ad9; font-weight: bold; }
+  .shrine { color: #ffd75e; font-weight: bold; } .slick { color: #d8f4fa; }
+  .gear { color: #7dff9a; font-weight: bold; } .beast { color: #ff6b5e; font-weight: bold; }
+  .dark { color: #141926; }
+  #panel {
+    width: 448px; background: #141926; border: 1px solid #39415c; border-radius: 8px;
+    padding: 12px 16px; font-size: 15.5px; line-height: 1.45;
+  }
+  .panel-title { font-size: 19px; font-weight: bold; color: #f0b95a; margin-bottom: 4px; }
+  #panel .row { display: flex; gap: 10px; align-items: baseline; }
+  #panel .row span:first-child { color: #9aa5c4; min-width: 74px; }
+  #panel .quest { margin-top: 8px; }
+  #panel .quest span, #panel .clue span { color: #f0b95a; font-weight: bold; }
+  #panel .clue { color: #cfd8f2; }
+  #panel .changed { color: #ff9d5c; font-weight: bold; }
+  .bar.hp { color: #ff7a6b; } .bar.st { color: #7dd87d; }
+  .gear-title { margin-top: 10px; color: #9aa5c4; font-weight: bold; }
+  ul.gear { margin: 2px 0 0; padding-left: 20px; color: #7dff9a; }
+  ul.gear .dim { color: #8a8fa8; }
+  .passmap { margin: 4px 0 0; font-size: 16px; line-height: 1.3; }
+  .passmap .here { color: #ffd75e; font-weight: bold; }
+  .passmap .seen { color: #cfd8f2; }
+  .passmap .unseen { color: #565e78; }
+  #legend { margin-top: 8px; font-size: 13.5px; color: #9aa5c4; text-align: center; }
+  #log {
+    margin-top: 8px; width: 100%; max-width: 1060px; min-height: 104px;
+    background: #11151f; border: 1px solid #2c3349; border-radius: 8px;
+    padding: 8px 16px; font-size: 15.5px; line-height: 1.4; color: #d8e2f5;
+  }
+  #log div:last-child { color: #ffe9b0; }
+  #controls { margin-top: 8px; font-size: 14px; color: #9aa5c4; text-align: center; }
+  #credits { margin-top: 3px; font-size: 13px; color: #6d7694; text-align: center; }
+  .overlay {
+    display: none; position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+    width: 640px; max-width: 92vw; background: rgba(16, 20, 32, .97);
+    border: 2px solid #f0b95a; border-radius: 10px; padding: 18px 24px;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, .65); z-index: 5;
+  }
+  .overlay.show { display: block; }
+  .enc-name { font-size: 21px; font-weight: bold; color: #ffb35c; }
+  .enc-intent { margin-top: 4px; font-size: 15.5px; color: #cfd8f2; }
+  .foe { margin-top: 4px; color: #ff9d8a; font-size: 14.5px; }
+  ol.enc-actions { margin: 12px 0 0; padding: 0; list-style: none; font-size: 16px; }
+  ol.enc-actions li { margin: 8px 0; }
+  ol.enc-actions .detail { display: block; margin-left: 34px; font-size: 14px; color: #9aa5c4; }
+  ol.enc-actions .locked { color: #6d7694; }
+  ol.enc-actions .locked em { color: #b48ce8; }
+  .enc-foot { margin-top: 12px; font-size: 14px; color: #9aa5c4; border-top: 1px solid #2c3349; padding-top: 8px; }
+  .end-head { font-size: 27px; font-weight: bold; letter-spacing: 1px; text-align: center; }
+  .end-head.won { color: #7dff9a; } .end-head.dead { color: #ff6b5e; }
+  .end-story { margin-top: 8px; font-size: 16.5px; text-align: center; color: #e8dcc0; }
+  .end-stats { margin-top: 12px; font-size: 15px; text-align: center; color: #cfd8f2; }
+  .end-keys { margin-top: 14px; font-size: 14.5px; text-align: center; color: #f0b95a; }
+  #help { font-size: 15.5px; line-height: 1.55; }
+  #help b { color: #f0b95a; }
+</style>
+</head>
+<body>
+<pre id="banner" aria-label="When the Mountain Calls"></pre>
+<div id="stage">
+  <div id="map-wrap"><pre id="map" aria-label="ASCII map of the current region"></pre></div>
+  <aside id="panel" aria-label="Seed, region, quest, clue and gear"></aside>
+  <div id="encounter" class="overlay" role="dialog" aria-label="Encounter choices"></div>
+  <div id="end" class="overlay" role="dialog" aria-label="Run outcome"></div>
+  <div id="help" class="overlay" role="dialog" aria-label="Help">
+    <b>When the Mountain Calls</b><br>
+    Cross the nine regions of the pass, settle the seed's one quest, and come
+    back down alive. The clue is always true. Gear found in the pass opens the
+    dangers ahead: ice axe for ice, lantern for the dark cave, ward charm for
+    curse-mist, rope for chasms and floodwater, crampons for the ridge,
+    bronze horn and flint for beasts.<br>
+    <b>Move</b> arrows / WASD / hjkl + diagonals yubn · <b>wait</b> [.] ·
+    <b>eat</b> [e] · <b>salve</b> [U] · <b>seed</b> [S] · <b>restart</b> [r]<br>
+    In an encounter, answer with [1]-[4]. The right answer depends on your
+    gear, your wounds and your supplies. Death ends the run.
+  </div>
+</div>
+<div id="legend"></div>
+<div id="log" aria-live="polite"></div>
+<div id="controls"></div>
+<div id="credits"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
